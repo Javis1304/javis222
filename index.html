@@ -40,9 +40,9 @@ function listenDb(){
 }
 async function listenCacheGet(key){try{const db=await listenDb();return await new Promise((resolve,reject)=>{const r=db.transaction('audio').objectStore('audio').get(key);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error)})}catch(e){return null}}
 async function listenCachePut(key,blob){try{const db=await listenDb();await new Promise((resolve,reject)=>{const tx=db.transaction('audio','readwrite');tx.objectStore('audio').put(blob,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});const keys=await new Promise((resolve,reject)=>{const r=db.transaction('audio').objectStore('audio').getAllKeys();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});if(keys.length>120){const tx=db.transaction('audio','readwrite'),store=tx.objectStore('audio');keys.slice(0,keys.length-120).forEach(k=>store.delete(k))}}catch(e){console.warn('Audio cache unavailable',e)}}
-function listenHash(s){return btoa(unescape(encodeURIComponent(s))).replace(/[^a-zA-Z0-9]/g,'').slice(0,90)}
+async function listenHash(s){const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function listenGetAudio(text,voice){
- const key=listenHash('v1|'+voice+'|'+text);let blob=await listenCacheGet(key);if(blob)return blob;
+ const key=await listenHash('v1|'+voice+'|'+text);let blob=await listenCacheGet(key);if(blob)return blob;
  const base=listenApiBase();if(!base)throw Error('Chưa cấu hình Cloud TTS endpoint');
  const res=await fetch(base+'/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,voice})});
  if(!res.ok){let msg='HTTP '+res.status;try{msg=(await res.json()).error||msg}catch(e){}throw Error(msg)}
@@ -76,7 +76,7 @@ function listenBrowserFallback(d,start=0){
 function listenPause(){if(listenAudio)listenAudio.pause();else if('speechSynthesis'in window)speechSynthesis.pause()}
 function listenResume(){if(listenAudio)listenAudio.play().catch(()=>{});else if('speechSynthesis'in window)speechSynthesis.resume()}
 function listenStop(){listenAudioStopped=true;listenAudioQueue=[];if(listenAudio){listenAudio.pause();if(listenAudio.src)URL.revokeObjectURL(listenAudio.src);listenAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel()}
-function listenSaveEndpoint(){const el=document.getElementById('listenTtsEndpoint'),v=(el?.value||'').trim().replace(/\/$/,'');if(v&&!/^https:\/\//i.test(v)){alert('Endpoint phải bắt đầu bằng https://');return}localStorage.setItem('k2b-tts-endpoint',v);alert(v?'Đã lưu Cloud TTS endpoint.':'Đã tắt Cloud TTS, dùng giọng trình duyệt.');render()}
+function listenSaveEndpoint(){const el=document.getElementById('listenTtsEndpoint'),v=(el?.value||'').trim().replace(/\/$/,'');if(v&&!/^https:\/\//i.test(v)&&!/^http:\/\/localhost(?::\d+)?$/i.test(v)){alert('Endpoint phải dùng https:// (hoặc localhost khi phát triển).');return}localStorage.setItem('k2b-tts-endpoint',v);alert(v?'Đã lưu Cloud TTS endpoint.':'Đã tắt Cloud TTS, dùng giọng trình duyệt.');render()}
 function listenCheck(){
  const d=listenCurrentData();if(!d)return;
  const answered=d.questions.filter((q,i)=>listenAnswers[i]!==undefined).length;
