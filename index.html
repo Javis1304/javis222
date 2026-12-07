@@ -401,7 +401,7 @@ function quizView(){
   body=audio+'<div class="section">'+opts+'</div>'+feedback+(saved?'<button class="btn primary section" onclick="nextQuizQuestion()">'+(quiz.i===quiz.arr.length-1?'Xem báo cáo':'Câu tiếp theo →')+'</button>':'<p class="muted section">Chọn đáp án để xem đúng/sai và lời giải ngay.</p>');
  }else{
   if(!saved){
-   body='<div class="notice section"><b>'+esc(q.focus||'')+'</b><p>Mẫu ngữ pháp gợi ý: <b>'+esc(q.grammar||'')+'</b></p></div><textarea id="quiz-response" rows="5" style="width:100%;margin-top:12px" oninput="quiz.draft=this.value" placeholder="한국어로 답해 보세요...">'+esc(quiz.draft||'')+'</textarea><div class="row section"><button class="btn primary" onclick="submitFreeQuizAnswer()">Gửi câu trả lời →</button></div><p class="muted">Tự viết bằng tiếng Hàn nhé. Không cần giống hệt bài mẫu.</p>';
+   body='<div class="notice section"><b>'+esc(q.focus||'')+'</b><p>Mẫu ngữ pháp gợi ý: <b>'+esc(q.grammar||'')+'</b></p></div><textarea id="quiz-response" rows="5" style="width:100%;margin-top:12px" oninput="quiz.draft=this.value" placeholder="한국어로 답해 보세요...">'+esc(quiz.draft||'')+'</textarea><div class="row section"><button class="btn" onclick="startQuizSpeechInput()">🎙️ Trả lời bằng giọng nói</button><button class="btn primary" onclick="submitFreeQuizAnswer()">Gửi câu trả lời →</button></div><p class="muted">Tự viết bằng tiếng Hàn nhé. Không cần giống hệt bài mẫu.</p>';
   }else{
    body='<div class="notice section"><b>📝 Đã nhận câu trả lời!</b><p class="ko" style="white-space:pre-wrap">'+esc(saved.response)+'</p><p class="muted" style="white-space:pre-wrap">'+esc(saved.feedback)+'</p><details class="section"><summary>Xem câu trả lời tham khảo</summary><p class="ko">'+esc(q.sample||'')+'</p></details><div class="row section"><button class="btn" onclick="reviewFreeQuizWithGemini()">✨ Gemini góp ý</button><button class="btn primary" onclick="nextQuizQuestion()">'+(quiz.i===quiz.arr.length-1?'Xem báo cáo':'Câu tiếp theo →')+'</button></div><div id="quiz-ai-feedback" class="section">'+(quiz.aiFeedback||'')+'</div><p class="muted">Phần tự kiểm tra chỉ xem dấu hiệu hình thức. Gemini cần máy chủ Cloud Run được kết nối để góp ý nội dung.</p></div>';
   }
@@ -420,6 +420,19 @@ function answerQuiz(index){
 }
 function playQuizListening(){const q=quiz&&quiz.arr[quiz.i];if(q&&q.audioText)speak(q.audioText,0.88)}
 function toggleQuizTranscript(){if(!quiz)return;quiz.showTranscript=!quiz.showTranscript;render()}
+function startQuizSpeechInput(){
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Recognition){alert('Trình duyệt này chưa hỗ trợ nhận dạng giọng nói. Bạn có thể gõ câu trả lời bằng tiếng Hàn.');return}
+ const recognition=new Recognition();
+ recognition.lang='ko-KR';recognition.interimResults=false;recognition.maxAlternatives=1;
+ recognition.onresult=event=>{
+  const spoken=event.results&&event.results[0]&&event.results[0][0]?event.results[0][0].transcript:'';
+  const field=document.getElementById('quiz-response');
+  if(field&&spoken){field.value=(field.value?field.value+' ':'')+spoken;quiz.draft=field.value;}
+ };
+ recognition.onerror=event=>alert('Không nhận được giọng nói: '+event.error+'. Bạn có thể thử lại hoặc nhập bằng bàn phím.');
+ recognition.start();
+}
 function submitFreeQuizAnswer(){
  if(!quiz||quiz.answers[quiz.i])return;
  const q=quiz.arr[quiz.i],el=document.getElementById('quiz-response'),response=(el?.value||'').trim();
