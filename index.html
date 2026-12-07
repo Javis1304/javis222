@@ -273,6 +273,179 @@ function changeLang(v){lang=U[v]?v:'vi';localStorage.setItem('k2b-lang',lang);do
 function speak(text,rate=1){if(!('speechSynthesis'in window))return;window.speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=rate;window.speechSynthesis.speak(u)}
 function startQuiz(){quiz={arr:D.vocabulary.slice().sort(()=>Math.random()-.5).slice(0,10),i:0,score:0};render()}
 function answerQuiz(a,c){if(decodeURIComponent(a)===decodeURIComponent(c)){quiz.score++;state.known=state.known||{};state.known[decodeURIComponent(c)]=1}else{state.wrong=state.wrong||{};let k=decodeURIComponent(c);state.wrong[k]=(state.wrong[k]||0)+1}quiz.i++;save();render()}
+
+const MIX_WRITING_PROMPTS=[
+ {term:'건강과 생활 습관',question:'감기에 걸렸을 때 어떻게 했어요? 건강을 위해 무엇을 해야 해요? 2~3문장으로 써 보세요.',focus:'Triệu chứng, việc đã làm, lời khuyên',grammar:'-는 게 어때요?',keywords:['감기','약','쉬'],sample:'감기에 걸렸을 때 목이 아프고 기침이 났어요. 약을 먹고 푹 쉬었어요. 건강을 위해서 매일 운동하는 게 좋아요.'},
+ {term:'학교생활',question:'학교에서 가장 기억에 남는 경험은 무엇이에요? 왜 기억에 남아요?',focus:'Trải nghiệm, lý do, cảm xúc',grammar:'-(으)ㄴ 덕분에 / -게 되다',keywords:['학교','친구','기억'],sample:'학교에서 좋은 친구를 만난 것이 가장 기억에 남아요. 친구 덕분에 한국 생활에 빨리 익숙해지게 됐어요.'},
+ {term:'음식과 약속',question:'친구에게 같이 점심을 먹자고 제안하고 어떤 음식을 먹고 싶은지 말해 보세요.',focus:'Lời rủ, món ăn yêu thích, lý do',grammar:'-(으)ㄹ래요 / -는데',keywords:['점심','먹','같이'],sample:'오늘 점심에 같이 먹을래요? 저는 비빔밥을 먹고 싶은데 어때요? 맛있고 가격도 괜찮아요.'},
+ {term:'집 구하기',question:'살고 싶은 집은 어떤 집이에요? 위치와 이유를 설명해 보세요.',focus:'Nhà ở, vị trí, ưu điểm',grammar:'동-기 형용사 / -기 때문에',keywords:['집','학교','가깝'],sample:'저는 학교에서 가까운 원룸에 살고 싶어요. 학교에 다니기 편하고 교통이 좋기 때문이에요.'},
+ {term:'추억과 미래',question:'다시 가고 싶은 여행지를 소개하고 다음에 무엇을 하고 싶은지 써 보세요.',focus:'Địa điểm, kỷ niệm, kế hoạch',grammar:'-(으)ㄴ 적이 있다 / -기는 하지만',keywords:['여행','다시','기억'],sample:'저는 무등산에 다시 가고 싶어요. 비 오는 날 등산한 적이 있는데 힘들기는 했지만 경치가 정말 아름다웠어요. 다음에는 날씨가 좋은 날 가고 싶어요.'}
+];
+const MIX_ROLEPLAY_PROMPTS=[
+ {term:'취미를 소개해 보세요',question:'안녕하세요! 요즘 취미가 뭐예요? 그 취미를 왜 좋아해요?',focus:'Nói tên sở thích, lý do và thời gian thực hiện',grammar:'-는 것 / -(으)ㄹ 때',keywords:['취미','좋아','시간'],sample:'제 취미는 드론을 날리는 거예요. 혼자 자연 속에서 비행하는 것을 좋아해요. 주말에 시간이 있으면 자주 연습해요.'},
+ {term:'몸이 아픈 친구에게 조언하기',question:'목이 아프고 열이 있어요. 어떻게 하면 좋을까요? 조언해 주세요.',focus:'Đưa lời khuyên về sức khỏe',grammar:'-는 게 어때요?',keywords:['약','쉬','병원'],sample:'감기에 걸린 것 같아요. 따뜻한 물을 마시고 푹 쉬는 게 어때요? 열이 계속 나면 병원에 가 보세요.'},
+ {term:'식당에서 주문하기',question:'어서 오세요. 무엇을 드릴까요? 메뉴를 고르고 주문해 보세요.',focus:'Gọi món, nêu số lượng và yêu cầu lịch sự',grammar:'주세요 / -(으)ㄹ래요',keywords:['비빔밥','주세요','물'],sample:'비빔밥 하나 주세요. 물도 한 잔 주시겠어요? 맵지 않게 해 주세요.'},
+ {term:'집을 구하는 상황',question:'어떤 집을 찾으세요? 원하는 위치와 월세를 말해 주세요.',focus:'Nói nhu cầu thuê nhà và hỏi thông tin',grammar:'-(으)면 좋겠어요 / -나요?',keywords:['월세','학교','방'],sample:'학교에서 가까운 방을 찾고 있어요. 월세가 오십만 원 이하이면 좋겠어요. 관리비는 얼마인가요?'},
+ {term:'친구와 여행 계획 세우기',question:'이번 주말에 여행을 갈까요? 어디에 가고 무엇을 할까요?',focus:'Rủ bạn, thống nhất địa điểm và kế hoạch',grammar:'-(으)ㄹ래요 / -(으)ㄹ까요?',keywords:['주말','같이','가'],sample:'좋아요! 이번 주말에 같이 무등산에 갈래요? 산에 올라가서 사진을 찍고 맛있는 것도 먹고 싶어요.'}
+];
+const MIX_EXTRA_LISTENING=[{
+ id:9,title:'감기 증상과 조언',
+ dialogue:[
+  ['민수','어제부터 목이 아프고 기침이 나요.','Từ hôm qua tôi bị đau họng và ho.'],
+  ['지은','열도 나요? 감기에 걸린 것 같네요.','Bạn có sốt nữa không? Có vẻ bạn bị cảm rồi.'],
+  ['민수','조금 열이 있어요. 어떻게 하면 좋을까요?','Tôi hơi sốt. Tôi nên làm gì đây?'],
+  ['지은','따뜻한 물을 마시고 푹 쉬는 게 어때요?','Bạn uống nước ấm và nghỉ ngơi đầy đủ thì sao?']
+ ],
+ questions:[
+  ['민수는 어디가 아파요?',['목','배','다리'],0,'민수는 목이 아프고 기침이 난다고 했어요.'],
+  ['지은은 민수에게 무엇을 하라고 해요?',['운동해요','따뜻한 물을 마시고 쉬어요','음식을 많이 먹어요'],1,'따뜻한 물을 마시고 푹 쉬라고 조언했어요.']
+ ]
+}];
+function mixShuffle(items){
+ const a=items.slice();
+ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+ return a;
+}
+function mixVocabQuestions(count){
+ return mixShuffle(D.vocabulary).slice(0,Math.min(count,D.vocabulary.length)).map(w=>{
+  const answer=langMean(w)||w.vi||w.en;
+  const distractors=mixShuffle(D.vocabulary.filter(x=>x.ko!==w.ko).map(x=>langMean(x)||x.vi||x.en).filter(x=>x&&x!==answer));
+  return {type:'vocab',label:'TỪ VỰNG',term:w.ko,question:'다음 단어의 뜻으로 알맞은 것은?',options:mixShuffle([answer,...[...new Set(distractors)].slice(0,3)]),answer,explanation:'“'+w.ko+'” có nghĩa là “'+(w.vi||w.en)+'” (English: '+w.en+'). Hãy thử đặt từ này vào một câu của riêng bạn.'};
+ });
+}
+function mixGrammarQuestions(count){
+ return mixShuffle(D.grammar.filter(g=>g.examples&&g.examples.length)).slice(0,count).map(g=>{
+  const answer=g.meaning_vi;
+  const distractors=mixShuffle(D.grammar.filter(x=>x.name!==g.name).map(x=>x.meaning_vi).filter(x=>x&&x!==answer));
+  const ex=g.examples[Math.floor(Math.random()*g.examples.length)]||{};
+  return {type:'grammar',label:'NGỮ PHÁP',term:g.name,question:'다음 문법의 의미로 가장 알맞은 것은?',options:mixShuffle([answer,...[...new Set(distractors)].slice(0,3)]),answer,explanation:'Cấu trúc: '+g.formula+'. Ý nghĩa: '+g.meaning_vi+(ex.ko?' Ví dụ: '+ex.ko+' ('+(ex.vi||'')+')':'')};
+ });
+}
+function mixListeningQuestions(count){
+ const data=[...MIX_EXTRA_LISTENING,...Object.keys(LISTENING_DATA).map(id=>({id:Number(id),...LISTENING_DATA[id]}))];
+ return mixShuffle(data.filter(d=>d.questions&&d.questions.length)).slice(0,count).map(d=>{
+  const raw=d.questions[Math.floor(Math.random()*d.questions.length)];
+  const question=Array.isArray(raw)?raw[0]:raw.q;
+  const options=Array.isArray(raw)?raw[1]:raw.options;
+  const index=Array.isArray(raw)?raw[2]:raw.answer;
+  const explanation=Array.isArray(raw)?raw[3]:(raw.explanation||'');
+  const transcript=d.dialogue.map(line=>(Array.isArray(line)?line[0]:line.speaker)+': '+(Array.isArray(line)?line[1]:line.ko));
+  return {type:'listening',label:'NGHE HIỂU',term:d.title,question,options:mixShuffle(options),answer:options[index],explanation:explanation||'Nghe lại các ý chính trong đoạn hội thoại để tìm thông tin trả lời.',audioText:transcript.join('. '),transcript};
+ });
+}
+function mixOpenQuestions(source,type,label){
+ return mixShuffle(source).map(x=>({type,label,term:x.term,question:x.question,focus:x.focus,grammar:x.grammar,keywords:x.keywords,sample:x.sample}));
+}
+function startQuiz(vocabOnly=false){
+ if(vocabOnly){
+  quiz={arr:mixVocabQuestions(25),i:0,score:0,answers:[],mode:'vocab',draft:'',showTranscript:false};
+ }else{
+  const items=[
+   ...mixVocabQuestions(5),
+   ...mixGrammarQuestions(5),
+   ...mixListeningQuestions(5),
+   ...mixOpenQuestions(MIX_WRITING_PROMPTS,'writing','VIẾT'),
+   ...mixOpenQuestions(MIX_ROLEPLAY_PROMPTS,'roleplay','ĐỐI ĐÁP')
+  ];
+  quiz={arr:mixShuffle(items),i:0,score:0,answers:[],mode:'full',draft:'',showTranscript:false};
+ }
+ render();
+}
+function mixFreeFeedback(q,response){
+ const text=(response||'').trim();
+ const count=Array.from(text).length;
+ const sentences=text.split(/[.!?。！？]+/).map(x=>x.trim()).filter(Boolean).length;
+ const hits=(q.keywords||[]).filter(k=>text.includes(k));
+ const hangul=/[가-힣]/.test(text);
+ const target=q.grammar?(text.includes(q.grammar.split(' ')[0].replace(/[()]/g,''))):false;
+ const lines=[];
+ lines.push((hangul?'✅':'⚠️')+' Có sử dụng tiếng Hàn.');
+ lines.push((sentences>=2?'✅':'⚠️')+' Số câu: '+sentences+' (nên viết/nói ít nhất 2 câu).');
+ lines.push((count>=25?'✅':'⚠️')+' Độ dài: '+count+' ký tự.');
+ lines.push((hits.length>=2?'✅':'⚠️')+' Từ khóa chủ đề: '+hits.length+'/'+(q.keywords||[]).length+(hits.length?' ('+hits.join(', ')+')':''));
+ lines.push((target?'✅':'💡')+' Mẫu ngữ pháp mục tiêu: '+(q.grammar||'hãy dùng mẫu câu phù hợp')+(target?' đã xuất hiện':' nên thử đưa vào câu trả lời'));
+ return lines.join('\n');
+}
+function mixQuizReviewCard(a,i){
+ const q=a.question;
+ if(['vocab','grammar','listening'].includes(q.type)){
+  return '<article class="card section"><div class="row"><b>'+(a.correct?'✅ CÂU '+(i+1)+' · ĐÚNG':'❌ CÂU '+(i+1)+' · SAI')+'</b><span class="pill">'+esc(q.label)+'</span></div><h3>'+esc(q.term)+'</h3><p>'+esc(q.question)+'</p><p class="muted">Bạn chọn: <b>'+esc(a.selected||'Chưa trả lời')+'</b></p><p>Đáp án đúng: <b style="color:var(--green)">'+esc(q.answer)+'</b></p><p class="muted">'+esc(q.explanation)+'</p></article>';
+ }
+ return '<article class="card section"><div class="row"><b>📝 CÂU '+(i+1)+' · '+(a.submitted?'ĐÃ NỘP':'CHƯA NỘP')+'</b><span class="pill">'+esc(q.label)+'</span></div><h3>'+esc(q.term)+'</h3><p>'+esc(q.question)+'</p><p class="muted">Câu trả lời của bạn:</p><p class="ko" style="white-space:pre-wrap">'+esc(a.response||'Chưa có câu trả lời')+'</p><p class="muted" style="white-space:pre-wrap">'+esc(a.feedback||'')+'</p></article>';
+}
+function quizView(){
+ if(quiz.i>=quiz.arr.length){
+  const objective=quiz.answers.filter(a=>['vocab','grammar','listening'].includes(a.question.type));
+  const correct=objective.filter(a=>a.correct).length;
+  const group=(type)=>objective.filter(a=>a.question.type===type);
+  const writing=quiz.answers.filter(a=>a.question.type==='writing');
+  const roleplay=quiz.answers.filter(a=>a.question.type==='roleplay');
+  const review=quiz.answers.map((a,i)=>mixQuizReviewCard(a,i)).join('');
+  return '<div class="card"><div class="num">JAVIS222 · BÁO CÁO 5 KỸ NĂNG</div><h2>Đã hoàn thành đề '+quiz.arr.length+' câu!</h2><div class="grid stats section"><div class="card stat"><small>Trắc nghiệm đúng</small><b>'+correct+'/'+objective.length+'</b></div><div class="card stat"><small>Từ vựng</small><b>'+group('vocab').filter(a=>a.correct).length+'/'+group('vocab').length+'</b></div><div class="card stat"><small>Ngữ pháp</small><b>'+group('grammar').filter(a=>a.correct).length+'/'+group('grammar').length+'</b></div><div class="card stat"><small>Nghe hiểu</small><b>'+group('listening').filter(a=>a.correct).length+'/'+group('listening').length+'</b></div></div><div class="grid stats section"><div class="card stat"><small>Viết đã nộp</small><b>'+writing.filter(a=>a.submitted).length+'/'+writing.length+'</b></div><div class="card stat"><small>Đối đáp đã trả lời</small><b>'+roleplay.filter(a=>a.submitted).length+'/'+roleplay.length+'</b></div></div><p class="muted">Điểm trắc nghiệm tính 15 câu từ vựng, ngữ pháp và nghe. Viết và đối đáp được phản hồi theo độ dài, từ khóa và mẫu ngữ pháp; đây chưa phải điểm chấm ngữ nghĩa của giáo viên.</p><button class="btn primary" onclick="startQuiz()">🎲 Tạo đề 5 kỹ năng mới</button> <button class="btn" onclick="startQuiz(true)">Luyện 25 từ vựng</button> <button class="btn" onclick="quiz=null;setPage(\'grammar\')">Ôn ngữ pháp</button></div>'+review;
+ }
+ const q=quiz.arr[quiz.i],saved=quiz.answers[quiz.i],objective=['vocab','grammar','listening'].includes(q.type);
+ let body='';
+ if(objective){
+  let audio='';
+  if(q.type==='listening'){
+   audio='<div class="row section"><button class="btn primary" onclick="playQuizListening()">▶ Nghe hội thoại</button><button class="btn" onclick="toggleQuizTranscript()">'+(quiz.showTranscript?'Ẩn lời thoại':'Xem lời thoại')+'</button></div>';
+   if(quiz.showTranscript)audio+='<div class="notice section">'+q.transcript.map(x=>'<p>'+esc(x)+'</p>').join('')+'</div>';
+  }
+  const opts=q.options.map((o,i)=>{
+   let style='';
+   if(saved&&o===q.answer)style='border-color:var(--green);background:#14532d55';
+   else if(saved&&saved.selected===o)style='border-color:var(--red);background:#7f1d1d55';
+   return '<button class="btn quizOpt" style="'+style+'" '+(saved?'disabled':'')+' onclick="answerQuiz('+i+')">'+(saved&&o===q.answer?'✅ ':saved&&saved.selected===o?'❌ ':'')+esc(o)+'</button>';
+  }).join('');
+  const feedback=saved?(saved.correct?'<div class="notice section"><b style="color:var(--green)">✅ Chính xác!</b><p>'+esc(q.explanation)+'</p></div>':'<div class="notice section"><b style="color:var(--red)">❌ Chưa đúng. Xem đáp án nhé.</b><p>Đáp án: <b>'+esc(q.answer)+'</b></p><p>'+esc(q.explanation)+'</p></div>'):'';
+  body=audio+'<div class="section">'+opts+'</div>'+feedback+(saved?'<button class="btn primary section" onclick="nextQuizQuestion()">'+(quiz.i===quiz.arr.length-1?'Xem báo cáo':'Câu tiếp theo →')+'</button>':'<p class="muted section">Chọn đáp án để xem đúng/sai và lời giải ngay.</p>');
+ }else{
+  if(!saved){
+   body='<div class="notice section"><b>'+esc(q.focus||'')+'</b><p>Mẫu ngữ pháp gợi ý: <b>'+esc(q.grammar||'')+'</b></p></div><textarea id="quiz-response" rows="5" style="width:100%;margin-top:12px" oninput="quiz.draft=this.value" placeholder="한국어로 답해 보세요...">'+esc(quiz.draft||'')+'</textarea><div class="row section"><button class="btn primary" onclick="submitFreeQuizAnswer()">Gửi câu trả lời →</button></div><p class="muted">Tự viết bằng tiếng Hàn nhé. Không cần giống hệt bài mẫu.</p>';
+  }else{
+   body='<div class="notice section"><b>📝 Đã nhận câu trả lời!</b><p class="ko" style="white-space:pre-wrap">'+esc(saved.response)+'</p><p class="muted" style="white-space:pre-wrap">'+esc(saved.feedback)+'</p><details class="section"><summary>Xem câu trả lời tham khảo</summary><p class="ko">'+esc(q.sample||'')+'</p></details><div class="row section"><button class="btn" onclick="reviewFreeQuizWithGemini()">✨ Gemini góp ý</button><button class="btn primary" onclick="nextQuizQuestion()">'+(quiz.i===quiz.arr.length-1?'Xem báo cáo':'Câu tiếp theo →')+'</button></div><div id="quiz-ai-feedback" class="section">'+(quiz.aiFeedback||'')+'</div><p class="muted">Phần tự kiểm tra chỉ xem dấu hiệu hình thức. Gemini cần máy chủ Cloud Run được kết nối để góp ý nội dung.</p></div>';
+  }
+ }
+ return '<div class="card"><div class="num">THI THỬ · '+(quiz.i+1)+' / '+quiz.arr.length+' · '+esc(q.label)+'</div><div class="meter section"><span style="width:'+((quiz.i+(saved?1:0))/quiz.arr.length*100)+'%"></span></div><h2 class="section">'+esc(q.term)+'</h2><p class="ko" style="font-size:17px;line-height:1.8">'+esc(q.question)+'</p>'+body+'</div>';
+}
+function answerQuiz(index){
+ if(!quiz||quiz.answers[quiz.i])return;
+ const q=quiz.arr[quiz.i],selected=q.options[index];
+ if(typeof selected!=='string')return;
+ const correct=selected===q.answer;
+ quiz.answers[quiz.i]={question:q,selected,correct};
+ if(correct){quiz.score++;if(q.type==='vocab'){state.known=state.known||{};state.known[q.term]=1;}}
+ else{state.wrong=state.wrong||{};state.wrong[q.term]=(state.wrong[q.term]||0)+1;}
+ save();render();
+}
+function playQuizListening(){const q=quiz&&quiz.arr[quiz.i];if(q&&q.audioText)speak(q.audioText,0.88)}
+function toggleQuizTranscript(){if(!quiz)return;quiz.showTranscript=!quiz.showTranscript;render()}
+function submitFreeQuizAnswer(){
+ if(!quiz||quiz.answers[quiz.i])return;
+ const q=quiz.arr[quiz.i],el=document.getElementById('quiz-response'),response=(el?.value||'').trim();
+ if(!response){alert('Hãy nhập câu trả lời tiếng Hàn trước nhé.');return}
+ quiz.answers[quiz.i]={question:q,response,submitted:true,correct:null,feedback:mixFreeFeedback(q,response)};
+ quiz.draft='';render();
+}
+async function reviewFreeQuizWithGemini(){
+ const a=quiz&&quiz.answers[quiz.i];if(!a||!a.submitted)return;
+ const base=typeof listenApiBase==='function'?listenApiBase():'';
+ const out=document.getElementById('quiz-ai-feedback');
+ if(!base){if(out)out.innerHTML='<p class="muted">Chưa có Cloud Run endpoint. Bạn vẫn xem được góp ý hình thức ở trên; cần kết nối máy chủ Gemini mới chấm nội dung được.</p>';return}
+ if(out)out.innerHTML='<p>Gemini đang xem câu trả lời…</p>';
+ try{
+  const response=await fetch(base+'/api/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:a.response,topic:a.question.term+' · '+a.question.question})});
+  const data=await response.json();if(!response.ok)throw Error(data.error||'Không thể chấm câu trả lời');
+  const markup='<div class="card"><b>Gemini · Nhận xét</b><p>'+esc(data.overall||'')+'</p><h4>Gợi ý sửa</h4><p class="ko">'+esc(data.corrected||'')+'</p><h4>Giải thích</h4><ul class="muted">'+(data.corrections||[]).map(x=>'<li>'+esc(x.original||'')+' → '+esc(x.fixed||'')+' · '+esc(x.reason||'')+'</li>').join('')+'</ul><p class="ko">'+esc(data.rewrite||'')+'</p></div>';
+  quiz.aiFeedback=markup;if(out)out.innerHTML=markup;
+ }catch(e){if(out)out.innerHTML='<p class="muted">Lỗi kết nối Gemini: '+esc(e.message)+'</p>'}
+}
+function nextQuizQuestion(){if(!quiz||!quiz.answers[quiz.i])return;quiz.i++;quiz.draft='';quiz.showTranscript=false;render()}
+function examPage(){
+ if(quiz)return quizView();
+ return '<div class="card"><div class="num">JAVIS222 · FULL SKILLS MOCK EXAM</div><h2>Thi thử đủ 5 kỹ năng</h2><p>Phạm vi ôn tập: 2A bài 9 → 2B bài 18.</p><div class="grid stats section"><div class="card stat"><small>Từ vựng</small><b>5 câu</b></div><div class="card stat"><small>Ngữ pháp</small><b>5 câu</b></div><div class="card stat"><small>Nghe hiểu</small><b>5 câu</b></div><div class="card stat"><small>Viết</small><b>5 câu</b></div></div><div class="card stat section"><small>Đối đáp tình huống</small><b>5 lượt</b></div><p class="muted">Mỗi đề xáo trộn từ vựng, ngữ pháp và hội thoại. Phần nghe phát bằng giọng tiếng Hàn của trình duyệt. Phần viết và đối đáp yêu cầu bạn tự trả lời bằng tiếng Hàn.</p><button class="btn primary section" onclick="startQuiz()">🚀 Bắt đầu đề 25 câu</button> <button class="btn section" onclick="startQuiz(true)">🎲 Luyện riêng 25 từ vựng</button></div>';
+}
+
 /* Dynamic UI localization: translate rendered non-Korean UI text after every view render. */
 const _renderBeforeLocale=render;
 const _localeCache=(()=>{try{return JSON.parse(localStorage.getItem('k2b-locale-cache')||'{}')}catch(e){return {}}})();
