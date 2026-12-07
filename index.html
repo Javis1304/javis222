@@ -18,12 +18,71 @@ function lessonName(id){let x=L.find(a=>a.id===Number(id));let names={en:{9:'Hea
 function selLesson(){return `<select id="lessonSel" class="select"><option value="all">${t('all')}</option>${L.map(x=>`<option value="${x.id}" ${String(lesson)===String(x.id)?'selected':''}>${lessonName(x.id)}</option>`).join('')}</select>`}
 function langMean(w){return lang==='vi'?(w.vi||w.en):lang==='en'?w.en:(w[lang]||w.en)}
 function dash(){let studied=Object.keys(state.known||{}).length, wrong=Object.keys(state.wrong||{}).length, done=Object.keys(state.gram||{}).length, days=Math.max(0,Math.ceil((new Date('2026-12-15T00:00:00')-new Date())/86400000));return `<div class="grid stats"><div class="card stat"><small>${t('days')}</small><b>${days}</b></div><div class="card stat"><small>${t('words')}</small><b>${studied}</b></div><div class="card stat"><small>${t('weak')}</small><b>${wrong}</b></div><div class="card stat"><small>${t('grammar')}</small><b>${done}/${D.grammar.length}</b></div></div><section class="section"><h2>${t('progress')}</h2><div class="card"><div class="row" style="justify-content:space-between"><span>${t('vocab')}</span><b>${studied}/${D.vocabulary.length}</b></div><div class="meter"><span style="width:${Math.min(100,studied/D.vocabulary.length*100)}%"></span></div><p class="muted">${t('progressSaved')}</p><button class="btn primary" onclick="setPage('vocab')">${t('start')} →</button></div></section><section class="section"><h2>${t('choose')}</h2><div class="grid lessonGrid">${L.map(x=>`<article class="card lesson" onclick="lesson='${x.id}';setPage('lessons')"><div class="num">LESSON ${x.id}</div><div class="ko">${x.ko}</div><div class="muted">${lang==='vi'?x.vi:lessonName(x.id).split('—')[1]}</div></article>`).join('')}</div></section><section class="section notice">${t('source')}</section>`}
-function vocabPage(){if(cardMode)return flashcard();let arr=words().filter(w=>(w.ko+' '+w.en+' '+(w.vi||'')).toLowerCase().includes(query.toLowerCase()));return `<div class="row">${selLesson()}<input id="search" placeholder="${t('search')}" value="${esc(query)}" style="flex:1;min-width:210px"><button class="btn primary" onclick="cardMode=true;cardIndex=0;showMeaning=false;render()">${t('learn')}</button><button class="btn" onclick="startQuiz()">${t('quiz')}</button></div><p class="muted">${arr.length} / ${D.vocabulary.length}</p><div class="vocabList">${arr.slice(0,150).map(w=>`<div class="card word"><div><div class="ko">${esc(w.ko)}</div><small class="muted">${esc(w.page||'')}</small></div><div>${esc(langMean(w))}</div><div class="en muted">${esc(w.en)}</div><button class="btn" onclick="speak('${esc(w.ko)}')">🔊</button></div>`).join('')||`<div class="card">${t('noresults')}</div>`}</div>`}
+function vocabPage(){if(cardMode)return flashcard();let arr=words().filter(w=>(w.ko+' '+w.en+' '+(w.vi||'')).toLowerCase().includes(query.toLowerCase()));return `<div class="row">${selLesson()}<input id="search" placeholder="${t('search')}" value="${esc(query)}" style="flex:1;min-width:210px"><button class="btn primary" onclick="cardMode=true;cardIndex=0;showMeaning=false;render()">${t('learn')}</button><button class="btn" onclick="startQuiz('vocab')">${t('quiz')}</button></div><p class="muted">${arr.length} / ${D.vocabulary.length}</p><div class="vocabList">${arr.slice(0,150).map(w=>`<div class="card word"><div><div class="ko">${esc(w.ko)}</div><small class="muted">${esc(w.page||'')}</small></div><div>${esc(langMean(w))}</div><div class="en muted">${esc(w.en)}</div><button class="btn" onclick="speak('${esc(w.ko)}')">🔊</button></div>`).join('')||`<div class="card">${t('noresults')}</div>`}</div>`}
 function flashcard(){let arr=words();if(!arr.length)return '<div class="card">No words</div>';let w=arr[cardIndex%arr.length];return `<button class="btn ghost" onclick="cardMode=false;render()">← ${t('vocab')}</button><div class="card flash"><div class="num">${cardIndex+1} / ${arr.length}</div><div class="ko">${esc(w.ko)}</div>${showMeaning?`<div class="meaning">${esc(langMean(w))}</div><div class="muted">${esc(w.en)}</div>`:`<button class="btn" onclick="showMeaning=true;render()">${t('show')}</button>`}<div class="row" style="justify-content:center;margin-top:24px"><button class="btn" onclick="mark(false)">${t('again')}</button><button class="btn primary" onclick="mark(true)">${t('known')}</button><button class="btn" onclick="speak('${esc(w.ko)}')">🔊</button></div></div>`}
 function mark(ok){let w=words()[cardIndex%words().length];if(ok){state.known=state.known||{};state.known[w.ko]=1}else{state.wrong=state.wrong||{};state.wrong[w.ko]=(state.wrong[w.ko]||0)+1}save();cardIndex=(cardIndex+1)%words().length;showMeaning=false;render()}
-function startQuiz(){let arr=words().slice().sort(()=>Math.random()-.5).slice(0,10);quiz={arr,i:0,score:0};render()}
-function quizView(){if(quiz.i>=quiz.arr.length)return `<div class="card"><h2>${t('score')}: ${quiz.score}/${quiz.arr.length}</h2><button class="btn primary" onclick="quiz=null;render()">${t('next')}</button></div>`;let w=quiz.arr[quiz.i],opts=[w,...D.vocabulary.filter(x=>x.ko!==w.ko).sort(()=>Math.random()-.5).slice(0,3)].sort(()=>Math.random()-.5);return `<div class="card"><div class="num">${quiz.i+1}/${quiz.arr.length}</div><h2>${esc(w.ko)}</h2><p>${t('option')}</p>${opts.map(o=>`<button class="btn quizOpt" onclick="answerQuiz('${encodeURIComponent(o.ko)}','${encodeURIComponent(w.ko)}')">${esc(langMean(o))}</button>`).join('')}</div>`}
-function answerQuiz(a,c){if(decodeURIComponent(a)===decodeURIComponent(c)){quiz.score++;state.known=state.known||{};state.known[decodeURIComponent(c)]=1}else{state.wrong=state.wrong||{};let k=decodeURIComponent(c);state.wrong[k]=(state.wrong[k]||0)+1}quiz.i++;save();render()}
+function shuffleQuiz(items){const a=items.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function buildVocabularyQuestions(count=25){
+ const pool=D.vocabulary.slice();
+ return shuffleQuiz(pool).slice(0,Math.min(count,pool.length)).map(w=>{
+  const correct=langMean(w)||w.vi||w.en;
+  const distractors=shuffleQuiz(pool.filter(x=>x.ko!==w.ko).map(langMean).filter(x=>x&&x!==correct));
+  const options=shuffleQuiz([correct,...[...new Set(distractors)].slice(0,3)]);
+  return {type:'vocab',label:'TỪ VỰNG',term:w.ko,question:'다음 단어의 뜻으로 알맞은 것은?',options,answer:correct,explanation:'“'+w.ko+'” có nghĩa là “'+(w.vi||w.en)+'” (English: '+w.en+'). Hãy ghi nhớ cách dùng của từ này trong ngữ cảnh.'};
+ });
+}
+function buildMockQuestions(){
+ const vocab=buildVocabularyQuestions(13);
+ const pool=D.grammar.filter(g=>g.examples&&g.examples.length);
+ const grammars=shuffleQuiz(pool).slice(0,12).map(g=>{
+  const correct=g.meaning_vi;
+  const alternatives=shuffleQuiz(pool.filter(x=>x.name!==g.name).map(x=>x.meaning_vi).filter(x=>x&&x!==correct));
+  const options=shuffleQuiz([correct,...[...new Set(alternatives)].slice(0,3)]);
+  const ex=(g.examples||[])[0]||{};
+  return {type:'grammar',label:'NGỮ PHÁP',term:g.name,question:'다음 문법의 의미로 가장 알맞은 것은?',options,answer:correct,explanation:'Cấu trúc: '+g.formula+'. Ý nghĩa: '+g.meaning_vi+(ex.ko?' Ví dụ: '+ex.ko+' ('+(ex.vi||'')+')':'')};
+ });
+ return shuffleQuiz([...vocab,...grammars]);
+}
+function startQuiz(mode='full'){
+ const arr=mode==='vocab'?buildVocabularyQuestions(25):buildMockQuestions();
+ quiz={arr,i:0,score:0,selected:null,answers:[],mode};
+ render();
+}
+function quizView(){
+ if(quiz.i>=quiz.arr.length){
+  const correct=quiz.answers.filter(x=>x.correct).length;
+  const vocab=quiz.answers.filter(x=>x.question.type==='vocab');
+  const grammar=quiz.answers.filter(x=>x.question.type==='grammar');
+  const vCorrect=vocab.filter(x=>x.correct).length,gCorrect=grammar.filter(x=>x.correct).length;
+  const pct=Math.round(correct/quiz.arr.length*100);
+  const review=quiz.answers.map((a,i)=>'<article class="card section"><div class="row"><b>'+(a.correct?'✅ CÂU '+(i+1)+' · ĐÚNG':'❌ CÂU '+(i+1)+' · SAI')+'</b><span class="pill">'+esc(a.question.label)+'</span></div><h3>'+esc(a.question.term)+'</h3><p>'+esc(a.question.question)+'</p><p class="muted">Bạn chọn: <b>'+esc(a.selected)+'</b></p><p>Đáp án đúng: <b style="color:var(--green)">'+esc(a.question.answer)+'</b></p><p class="muted">'+esc(a.question.explanation)+'</p></article>').join('');
+  return '<div class="card"><div class="num">KẾT QUẢ THI THỬ · 2A BÀI 9 → 2B BÀI 18</div><h2>'+correct+' / '+quiz.arr.length+' câu đúng</h2><div class="stat"><b>'+pct+'%</b></div><div class="meter"><span style="width:'+pct+'%"></span></div><div class="grid stats section"><div class="card stat"><small>Đúng</small><b>'+correct+'</b></div><div class="card stat"><small>Sai</small><b>'+(quiz.arr.length-correct)+'</b></div><div class="card stat"><small>Từ vựng</small><b>'+vCorrect+'/'+vocab.length+'</b></div><div class="card stat"><small>Ngữ pháp</small><b>'+gCorrect+'/'+grammar.length+'</b></div></div><p class="muted">Bên dưới là phần chữa chi tiết từng câu. Xem lại câu sai và đọc giải thích trước khi làm lượt tiếp theo.</p><button class="btn primary" onclick="startQuiz(\''+(quiz.mode||'full')+'\')">Làm đề mới 25 câu</button> <button class="btn" onclick="quiz=null;setPage(\'grammar\')">Ôn ngữ pháp</button> <button class="btn" onclick="quiz=null;setPage(\'vocab\')">Ôn từ vựng</button></div>'+review;
+ }
+ const q=quiz.arr[quiz.i],selected=quiz.selected;
+ const options=q.options.map((o,i)=>{
+  let style='';
+  if(selected!==null&&o===q.answer)style='border-color:var(--green);background:#14532d55';
+  else if(selected===i&&o!==q.answer)style='border-color:var(--red);background:#7f1d1d55';
+  return '<button class="btn quizOpt" style="'+style+'" '+(selected!==null?'disabled':'')+' onclick="answerQuiz('+i+')">'+(selected!==null&&o===q.answer?'✅ ':selected===i?'❌ ':'')+esc(o)+'</button>';
+ }).join('');
+ const feedback=selected===null?'':(quiz.answers[quiz.i].correct
+  ?'<div class="notice section"><b style="color:var(--green)">✅ Chính xác! Tốt lắm!</b><p>'+esc(q.explanation)+'</p></div>'
+  :'<div class="notice section"><b style="color:var(--red)">❌ Chưa đúng, cùng xem lại nhé.</b><p>Đáp án đúng: <b>'+esc(q.answer)+'</b></p><p>'+esc(q.explanation)+'</p></div>');
+ return '<div class="card"><div class="num">THI THỬ · '+(quiz.i+1)+' / '+quiz.arr.length+' · '+esc(q.label)+'</div><div class="meter section"><span style="width:'+((quiz.i+(selected!==null?1:0))/quiz.arr.length*100)+'%"></span></div><h2 class="section">'+esc(q.term)+'</h2><p>'+esc(q.question)+'</p>'+options+feedback+(selected!==null?'<button class="btn primary section" onclick="nextQuizQuestion()">'+(quiz.i===quiz.arr.length-1?'Xem kết quả':'Câu tiếp theo →')+'</button>':'<p class="muted section">Chọn một đáp án để xem kết quả và giải thích ngay.</p>')+'</div>';
+}
+function answerQuiz(index){
+ if(!quiz||quiz.selected!==null)return;
+ const q=quiz.arr[quiz.i],selected=q.options[index];
+ if(typeof selected!=='string')return;
+ const correct=selected===q.answer;
+ quiz.selected=index;
+ quiz.answers[quiz.i]={question:q,selected,correct};
+ if(correct){quiz.score++;state.known=state.known||{};if(q.type==='vocab')state.known[q.term]=1;}
+ else{state.wrong=state.wrong||{};state.wrong[q.term]=(state.wrong[q.term]||0)+1;}
+ save();render();
+}
+function nextQuizQuestion(){if(!quiz||quiz.selected===null)return;quiz.i++;quiz.selected=null;render()}
+
 const STUDENT_BOOK_UNITS={
 9:[
 {title:'약을 먹는 게 어때요?',vi:'Uống thuốc thì sao?',focus:'Đề xuất cách chăm sóc sức khỏe, đưa ra lời khuyên khi bị cảm, ho, sốt hoặc đau họng.',patterns:['-는 게 어때요? (제안)'],example:'감기에 걸렸으면 푹 쉬고 약을 먹는 게 어때요?',meaning:'Nếu bị cảm thì bạn nghỉ ngơi đầy đủ và uống thuốc thử xem sao.'},
@@ -207,7 +266,7 @@ function writePage(){
  let id=lesson==='all'?10:Number(lesson),topic=practiceTopics[id]||practiceTopics[10];
  return `<div class="card"><div class="num">DEC 15 · FINAL EXAM</div><h2>기말쓰기 시험 준비</h2><p>시험 당일 제시되는 두 주제에 대해 각각 한 편씩 씁니다. 주제를 직접 선택할 수 없습니다.</p><p class="muted">60분 · 한 편당 250–300자 (띄어쓰기와 문장부호 포함) · 원고지 작성</p><ul class="muted"><li>질문에 맞는 구체적인 내용을 쓰세요.</li><li>문장과 내용을 자연스럽게 연결하세요.</li><li>배운 어휘와 문법을 알맞게 사용하세요.</li><li>어려운 표현보다 쉽고 정확한 문장이 중요합니다.</li></ul><p class="muted">자동 점검은 글자 수, 문장 구성, 연결 표현, 주제 핵심어와 일부 띄어쓰기를 확인합니다.</p></div>${cards}<div class="card section"><div class="num">LESSON ${id} · ${t('sample')}</div><h2>${t('writingPrompt')}</h2><p class="ko">${topic}</p><p class="muted">${t('source')}</p><textarea id="writing" rows="9" style="width:100%" placeholder="${t('writeHere')}">${esc((state.writes||{})[id]||'')}</textarea><div class="row section"><button class="btn primary" onclick="state.writes=state.writes||{};state.writes[${id}]=document.getElementById('writing').value;save();document.getElementById('writeMsg').textContent='${t('saved')}'">${t('submit')}</button><span id="writeMsg" class="muted"></span></div><section class="section"><h3>${t('feedback')}</h3><ul class="muted"><li>주제에 맞는 내용을 썼나요?</li><li>배운 문법 표현을 2개 이상 사용했나요?</li><li>띄어쓰기와 문장 끝을 확인했나요?</li></ul></section></div>`;
 }
-function examPage(){return exam?quizView():`<div class="card"><div class="num">VOCABULARY · GRAMMAR · LISTENING · WRITING</div><h2>${t('exam')}</h2><p class="muted">${t('sample')}</p><p>${D.vocabulary.length} vocabulary entries · 35 grammar patterns · Lessons 2A-9 → 2B-18</p><button class="btn primary" onclick="startQuiz();page='exam';render()">${t('startExam')}</button></div>`}
+function examPage(){return exam?quizView():`<div class="card"><div class="num">VOCABULARY · GRAMMAR · LISTENING · WRITING</div><h2>${t('exam')}</h2><p class="muted">${t('sample')}</p><p>${D.vocabulary.length} vocabulary entries · 37 grammar patterns · 25 questions · Lessons 2A-9 → 2B-18</p><button class="btn primary" onclick="startQuiz('full');page='exam';render()">${t('startExam')}</button></div>`}
 function settingsPage(){return `<div class="card"><h2>${t('settings')}</h2><label>${t('lang')}　<select class="lang" onchange="changeLang(this.value)">${Object.keys(langNames).map(k=>`<option value="${k}" ${lang===k?'selected':''}>${langNames[k]}</option>`).join('')}</select></label><p class="muted">${t('progressSaved')}</p><button class="btn" onclick="localStorage.removeItem('k2b-study');state={};render()">${lang==='vi'?'Xóa tiến độ':lang==='en'?'Reset progress':lang==='ru'?'Сбросить прогресс':lang==='ko'?'학습 기록 초기화':'Jarayonni tozalash'}</button></div>`}
 function render(){renderNav();let app=document.getElementById('app');if(quiz){app.innerHTML=quizView();return}let f={dash,lessons:lessonPage,vocab:vocabPage,grammar:gramPage,listen:listenPage,write:writePage,exam:examPage,settings:settingsPage};app.innerHTML=(f[page]||dash)();let s=document.getElementById('search');if(s)s.oninput=()=>{query=s.value;let pos=s.selectionStart;render();let n=document.getElementById('search');n.focus();n.setSelectionRange(pos,pos)};let ls=document.getElementById('lessonSel');if(ls)ls.onchange=()=>{lesson=ls.value;render()}}
 function changeLang(v){lang=U[v]?v:'vi';localStorage.setItem('k2b-lang',lang);document.documentElement.lang=lang;render()}
