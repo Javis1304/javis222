@@ -24,7 +24,54 @@ function mark(ok){let w=words()[cardIndex%words().length];if(ok){state.known=sta
 function startQuiz(){let arr=words().slice().sort(()=>Math.random()-.5).slice(0,10);quiz={arr,i:0,score:0};render()}
 function quizView(){if(quiz.i>=quiz.arr.length)return `<div class="card"><h2>${t('score')}: ${quiz.score}/${quiz.arr.length}</h2><button class="btn primary" onclick="quiz=null;render()">${t('next')}</button></div>`;let w=quiz.arr[quiz.i],opts=[w,...D.vocabulary.filter(x=>x.ko!==w.ko).sort(()=>Math.random()-.5).slice(0,3)].sort(()=>Math.random()-.5);return `<div class="card"><div class="num">${quiz.i+1}/${quiz.arr.length}</div><h2>${esc(w.ko)}</h2><p>${t('option')}</p>${opts.map(o=>`<button class="btn quizOpt" onclick="answerQuiz('${encodeURIComponent(o.ko)}','${encodeURIComponent(w.ko)}')">${esc(langMean(o))}</button>`).join('')}</div>`}
 function answerQuiz(a,c){if(decodeURIComponent(a)===decodeURIComponent(c)){quiz.score++;state.known=state.known||{};state.known[decodeURIComponent(c)]=1}else{state.wrong=state.wrong||{};let k=decodeURIComponent(c);state.wrong[k]=(state.wrong[k]||0)+1}quiz.i++;save();render()}
-function lessonPage(){return `<div class="grid lessonGrid">${L.map(x=>`<article class="card lesson" onclick="lesson='${x.id}';render()"><div class="num">LESSON ${x.id}</div><div class="ko">${x.ko}</div><p class="muted">${lang==='vi'?x.vi:lessonName(x.id).split('—')[1]}</p><button class="btn" onclick="event.stopPropagation();lesson='${x.id}';setPage('vocab')">${t('vocab')}</button> <button class="btn" onclick="event.stopPropagation();lesson='${x.id}';setPage('grammar')">${t('grammar')}</button></article>`).join('')}</div>`}
+const STUDENT_BOOK_UNITS={
+10:[
+{title:'우리 같이 시험공부를 하자',vi:'Chúng mình cùng ôn thi nhé',focus:'Đề nghị bạn cùng học, thống nhất thời gian và địa điểm, nói về cách chuẩn bị cho kỳ thi.',patterns:['반말 2'],example:'오늘 도서관에서 같이 시험공부를 하자.',meaning:'Hôm nay chúng mình cùng ôn thi ở thư viện nhé.'},
+{title:'기숙사를 신청하려면 어떻게 해야 하나요?',vi:'Muốn đăng ký ký túc xá thì phải làm thế nào?',focus:'Hỏi thủ tục, điều kiện, giấy tờ và thời hạn đăng ký ký túc xá.',patterns:['-(으)려면','-나요? / -(으)ㄴ가요?'],example:'기숙사에 신청하려면 어떤 서류가 필요해요?',meaning:'Muốn đăng ký ký túc xá thì cần giấy tờ gì ạ?'}
+],
+11:[
+{title:'난 순두부찌개 먹을래',vi:'Mình muốn ăn canh đậu phụ non',focus:'Nói món mình muốn ăn, hỏi sở thích và rủ người khác cùng đi ăn.',patterns:['-(으)ㄹ래요','-는데 / -(으)ㄴ데 (1)'],example:'저는 순두부찌개를 먹을래요. 같이 드실래요?',meaning:'Mình muốn ăn canh đậu phụ non. Bạn ăn cùng chứ?'},
+{title:'제가 먹어 본 냉면 중에서 제일 맛있었어요',vi:'Đây là món mì lạnh ngon nhất trong những món tôi từng ăn',focus:'So sánh trải nghiệm ăn uống, nêu món ngon nhất và giải thích cảm nhận.',patterns:['명 중에서'],example:'제가 먹어 본 음식 중에서 이 냉면이 제일 맛있어요.',meaning:'Trong những món tôi từng ăn, món mì lạnh này ngon nhất.'}
+],
+12:[
+{title:'까만 스웨터를 입고 있어요',vi:'Đang mặc áo len màu đen',focus:'Miêu tả ngoại hình, quần áo và nhận dạng một người qua đặc điểm dễ thấy.',patterns:['-고 있다 (mặc, đeo)','ㅎ 불규칙'],example:'키가 크고 까만 스웨터를 입고 있는 사람이 제 친구예요.',meaning:'Người cao và đang mặc áo len đen là bạn tôi.'},
+{title:'제 친구는 바다처럼 마음이 넓습니다',vi:'Bạn tôi có tấm lòng rộng như biển',focus:'Giới thiệu tính cách, nêu ưu điểm và dùng phép so sánh để miêu tả người khác.',patterns:['명처럼 / 명같이','형-게'],example:'제 친구는 바다처럼 마음이 넓고 항상 친절하게 말해요.',meaning:'Bạn tôi có tấm lòng rộng như biển và luôn nói chuyện tử tế.'}
+],
+13:[
+{title:'너무 속상하겠어요',vi:'Chắc bạn buồn lắm',focus:'Đoán cảm xúc của người khác, thể hiện sự đồng cảm và phản hồi lịch sự.',patterns:['-겠-','명 때문에'],example:'시험 결과가 안 좋아서 많이 속상하겠어요.',meaning:'Kết quả thi không tốt nên chắc bạn buồn lắm.'},
+{title:'친구들과 친해지고 싶습니다',vi:'Tôi muốn trở nên thân thiết với các bạn',focus:'Nói về mong muốn kết bạn, cảm xúc và cách cải thiện mối quan hệ.',patterns:['-아지다/어지다','-(으)ㄹ 때'],example:'친구들과 자주 이야기하면 더 친해질 수 있어요.',meaning:'Nếu thường xuyên trò chuyện với bạn bè thì có thể trở nên thân thiết hơn.'}
+],
+14:[
+{title:'대학교에 입학하게 됐어요',vi:'Tôi đã có dịp được nhận vào đại học',focus:'Kể về một thay đổi quan trọng trong cuộc sống và hoàn cảnh dẫn đến kết quả đó.',patterns:['-게 되다'],example:'한국어를 열심히 공부해서 대학교에 입학하게 됐어요.',meaning:'Nhờ chăm chỉ học tiếng Hàn nên tôi đã được nhận vào đại học.'},
+{title:'고마운 사람을 만난 적이 있습니다',vi:'Tôi đã từng gặp một người mà tôi biết ơn',focus:'Kể lại trải nghiệm đáng nhớ, giới thiệu người đã giúp mình và bày tỏ lòng biết ơn.',patterns:['-(으)ㄴ 적이 있다/없다','-(으)ㄴ 덕분에'],example:'힘들 때 저를 도와준 선생님을 만난 적이 있어요.',meaning:'Tôi đã từng gặp một giáo viên giúp đỡ tôi khi tôi gặp khó khăn.'}
+],
+15:[
+{title:'방이 넓어서 살기 좋아요',vi:'Phòng rộng nên rất tiện để sống',focus:'Miêu tả nhà ở, vị trí, ưu điểm và lý do chọn nơi mình đang sống.',patterns:['동-기 형','명 때문에'],example:'학교에서 가깝고 방이 넓어서 살기 좋아요.',meaning:'Nhà gần trường và phòng rộng nên sống rất tiện.'},
+{title:'벽에 가족사진이 걸려 있습니다',vi:'Ảnh gia đình được treo trên tường',focus:'Miêu tả đồ vật trong phòng và trạng thái hiện tại sau khi một hành động đã hoàn tất.',patterns:['-아/어 있다'],example:'거실 벽에 가족사진이 걸려 있고 책상 위에 꽃이 놓여 있어요.',meaning:'Ảnh gia đình được treo trên tường phòng khách và hoa được đặt trên bàn.'}
+],
+16:[
+{title:'반말을 해도 돼요?',vi:'Tôi nói thân mật (반말) có được không?',focus:'Hỏi và trả lời về sự cho phép, phân biệt cách nói lịch sự và thân mật theo quan hệ.',patterns:['-아도/어도 되다','반말 1'],example:'우리 나이가 같은데 반말을 해도 돼요?',meaning:'Chúng ta bằng tuổi, tôi nói thân mật được không?'},
+{title:'공연 중에 사진을 찍으면 안 됩니다',vi:'Không được chụp ảnh trong lúc biểu diễn',focus:'Nói về quy định, điều cấm và cách ứng xử ở nơi công cộng.',patterns:['-(으)면 안 되다','-는 중이다 / 명 중이다'],example:'공연 중에는 휴대전화로 사진을 찍으면 안 됩니다.',meaning:'Trong lúc biểu diễn không được chụp ảnh bằng điện thoại.'}
+],
+17:[
+{title:'콘서트를 보기 위해서 표를 사 놓았어요',vi:'Tôi đã mua sẵn vé để xem buổi hòa nhạc',focus:'Nói về mục đích, kế hoạch chuẩn bị trước và việc làm sẵn để dùng sau.',patterns:['-기 위해(서)','-아/어 놓다'],example:'친구와 콘서트를 보기 위해서 표를 두 장 사 놓았어요.',meaning:'Tôi đã mua sẵn hai vé để đi xem hòa nhạc cùng bạn.'},
+{title:'추석은 한국의 큰 명절 중 하나다',vi:'Chuseok là một trong những ngày lễ lớn của Hàn Quốc',focus:'Giới thiệu phong tục, ngày lễ và viết câu giải thích theo văn phong bài đọc hoặc bài viết.',patterns:['-ㄴ/는다 · -다 · (이)다 (văn viết)','명 중에서'],example:'추석에는 가족들이 모여 함께 음식을 먹는다.',meaning:'Vào dịp Chuseok, các thành viên trong gia đình tụ họp và cùng ăn uống.'}
+],
+18:[
+{title:'이번 학기가 끝나서 좋기는 하지만 아쉬워요',vi:'Tôi vui vì học kỳ này kết thúc nhưng cũng thấy tiếc',focus:'Nêu hai cảm xúc trái chiều, thừa nhận một mặt rồi bổ sung ý đối lập.',patterns:['-기는 하지만'],example:'시험이 끝나서 좋기는 하지만 친구들과 헤어져서 아쉬워요.',meaning:'Tôi vui vì kỳ thi kết thúc nhưng tiếc vì phải chia tay bạn bè.'},
+{title:'한국에 온 지 벌써 6개월이나 됐다',vi:'Tôi đã đến Hàn Quốc được tận sáu tháng rồi',focus:'Nói khoảng thời gian đã trôi qua từ một mốc trong quá khứ và nhấn mạnh con số.',patterns:['-(으)ㄴ 지 (thời gian đã qua)','명(이)나 2'],example:'한국에 온 지 벌써 6개월이나 됐어요.',meaning:'Tôi đến Hàn Quốc đã tận sáu tháng rồi.'}
+]
+};
+function lessonPage(){
+ const cards=L.map(x=>{
+  const units=(STUDENT_BOOK_UNITS[x.id]||[]).map((u,i)=>{
+   return '<div class="example" style="margin-top:10px"><div class="num">UNIT '+x.id+'-'+(i+1)+'</div><b class="ko">'+esc(u.title)+'</b><div class="muted">'+esc(u.vi)+'</div><p>'+esc(u.focus)+'</p><div class="muted"><b>문형 / Ngữ pháp liên quan:</b> '+u.patterns.map(esc).join(' · ')+'</div><div class="ko" style="margin-top:8px">'+esc(u.example)+' <button class="btn" onclick="event.stopPropagation();speak(\''+esc(u.example)+'\')">🔊</button></div><div class="muted">'+esc(u.meaning)+'</div></div>';
+  }).join('');
+  const grammar=D.grammar.filter(g=>g.lesson===x.id).map(g=>g.name);
+  return '<article class="card lesson"><div class="num">STUDENT\'S BOOK · UNIT '+x.id+'</div><div class="ko">'+esc(x.ko)+'</div><p class="muted">'+esc(lang==='vi'?x.vi:lessonName(x.id).split('—')[1])+'</p>'+units+'<div class="section"><div class="muted"><b>Ngữ pháp bài '+x.id+':</b> '+grammar.map(esc).join(' · ')+'</div><div class="row section"><button class="btn" onclick="lesson=\''+x.id+'\';setPage(\'vocab\')">'+t('vocab')+'</button><button class="btn" onclick="lesson=\''+x.id+'\';setPage(\'grammar\')">'+t('grammar')+'</button></div></div></article>';
+ }).join('');
+ return '<div class="card section"><div class="num">OFFICIAL CURRICULUM REFERENCE</div><h2>서울대 한국어+ Student’s Book 2B</h2><p>Phần bổ trợ bám theo mục lục chính thức gồm 9 bài và 18 tiểu mục. Mục tiêu, giải thích và câu ví dụ tiếng Hàn bên dưới được biên soạn mới để luyện tập, không phải nội dung chép từ sách.</p><div class="row"><a class="btn" href="https://un.snupress.com/service/resources?appendidx=2183&md=view" target="_blank" rel="noopener">🎧 Audio chính thức · SNU Press</a><a class="btn" href="https://un.snupress.com/book/category?goodsidx=3323&md=view" target="_blank" rel="noopener">📘 Thông tin sách</a><a class="btn" href="https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000005418578" target="_blank" rel="noopener">PDF eBook · Kyobo</a></div><p class="muted">Bản in: ISBN 9788952131249 · 184 trang · Nhà xuất bản: 서울대학교출판문화원</p></div><div class="grid lessonGrid">'+cards+'</div>';
+}
 function gramPage(){let gs=D.grammar.filter(g=>lesson==='all'||String(g.lesson)===String(lesson));return `<div class="row">${selLesson()}<span class="muted">${gs.length} / 35</span></div><div class="grid grammarGrid section">${gs.map((g,i)=>`<article class="card gram"><div class="num">LESSON ${g.lesson} · ${esc(g.name)}</div><h3>${esc(g.name)}</h3><p><b>${t('formula')}:</b> ${esc(g.formula)}</p><p><b>${t('meaning')}:</b> ${esc(g.meaning_vi)}</p><b>${t('examples')}</b>${(g.examples||[]).map(e=>`<div class="example"><strong>${esc(e.ko)} <button class="btn" onclick="speak('${esc(e.ko)}')">🔊</button></strong><span class="muted">${esc(e.vi)}</span></div>`).join('')}<button class="btn" onclick="state.gram=state.gram||{};state.gram['${g.lesson}-${i}']=1;save();this.textContent='✓';">${t('known')}</button></article>`).join('')}</div>`}
 const practiceTopics={10:'학교생활이나 한국 생활에 대해 답하는 글 쓰기',11:'식당 후기 쓰기',12:'친구를 소개하는 글 쓰기',13:'친구와 잘 지내는 방법을 소개하는 글 쓰기',14:'고마운 사람에 대한 글 쓰기',15:'고향 집을 소개하는 글 쓰기',16:'예절 차이에 대한 글 쓰기',17:'명절을 소개하는 글 쓰기',18:'한국 생활과 미래 계획에 대한 글 쓰기'};
 
