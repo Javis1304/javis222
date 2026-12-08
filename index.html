@@ -58,7 +58,7 @@ function stopQuizTimer(){if(quizTimer){clearInterval(quizTimer);quizTimer=null}}
 function startQuiz(mode='full'){
  stopQuizTimer();
  const arr=mode==='vocab'?buildVocabularyQuestions(25):buildMockQuestions();
- quiz={arr,i:0,score:0,selected:null,answers:[],mode,timeLeft:120,recorded:false};
+ quiz={arr,i:0,score:0,selected:null,answers:[],mode,timeLeft:mode==='vocab'?120:300,recorded:false};
  render();
  quizTimer=setInterval(()=>{if(!quiz){stopQuizTimer();return}quiz.timeLeft=Math.max(0,quiz.timeLeft-1);const clock=document.getElementById('quizClock');if(clock)clock.textContent=quiz.timeLeft+' giây';if(quiz.timeLeft<=0){for(let i=0;i<quiz.arr.length;i++){if(!quiz.answers[i])quiz.answers[i]={question:quiz.arr[i],selected:'Chưa trả lời',correct:false}}quiz.i=quiz.arr.length;stopQuizTimer();render()}},1000);
 }
@@ -364,7 +364,7 @@ function startQuiz(vocabOnly=false){
    ...mixOpenQuestions(MIX_WRITING_PROMPTS,'writing','VIẾT'),
    ...mixOpenQuestions(MIX_ROLEPLAY_PROMPTS,'roleplay','ĐỐI ĐÁP')
   ];
-  quiz={arr:mixShuffle(items),i:0,score:0,answers:[],mode:'full',draft:'',showTranscript:false,timeLeft:120};
+  quiz={arr:mixShuffle(items),i:0,score:0,answers:[],mode:'full',draft:'',showTranscript:false,timeLeft:300};
  }
  quizTimer=setInterval(()=>{
   if(!quiz){stopQuizTimer();return}
