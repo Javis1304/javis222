@@ -86,7 +86,7 @@ function answerQuiz(index){
  else{state.wrong=state.wrong||{};state.wrong[q.term]=(state.wrong[q.term]||0)+1;}
  save();render();
 }
-function nextQuizQuestion(){if(!quiz||quiz.selected===null)return;quiz.i++;quiz.selected=null;render()}
+function nextQuizQuestion(){if(!quiz)return;const a=quiz.answers[quiz.i];if(quiz.selected===null&&!(a&&a.submitted))return;quiz.i++;quiz.selected=null;quiz.draft='';quiz.showTranscript=false;render()}
 
 const STUDENT_BOOK_UNITS={
 9:[
@@ -408,7 +408,7 @@ function quizView(){
   if(!saved){
    body='<div class="notice section"><b>'+esc(q.focus||'')+'</b><p>Mẫu ngữ pháp gợi ý: <b>'+esc(q.grammar||'')+'</b></p></div><textarea id="quiz-response" rows="5" style="width:100%;margin-top:12px" oninput="quiz.draft=this.value" placeholder="한국어로 답해 보세요...">'+esc(quiz.draft||'')+'</textarea><div class="row section"><button class="btn" onclick="startQuizSpeechInput()">🎙️ Trả lời bằng giọng nói</button><button class="btn primary" onclick="submitFreeQuizAnswer()">Gửi câu trả lời →</button></div><p class="muted">Tự viết bằng tiếng Hàn nhé. Không cần giống hệt bài mẫu.</p>';
   }else{
-   body='<div class="notice section"><b>📝 Đã nhận câu trả lời!</b><p class="ko" style="white-space:pre-wrap">'+esc(saved.response)+'</p><p class="muted" style="white-space:pre-wrap">'+esc(saved.feedback)+'</p><details class="section"><summary>Xem câu trả lời tham khảo</summary><p class="ko">'+esc(q.sample||'')+'</p></details><div class="row section"><button class="btn" onclick="reviewFreeQuizWithGemini()">✨ Gemini góp ý</button><button class="btn primary" onclick="nextQuizQuestion()">'+(quiz.i===quiz.arr.length-1?'Xem báo cáo':'Câu tiếp theo →')+'</button></div><div id="quiz-ai-feedback" class="section">'+(quiz.aiFeedback||'')+'</div><p class="muted">Phần tự kiểm tra chỉ xem dấu hiệu hình thức. Gemini cần máy chủ Cloud Run được kết nối để góp ý nội dung.</p></div>';
+   body='<div class="notice section"><b>📝 Đã nhận câu trả lời!</b><p class="ko" style="white-space:pre-wrap">'+esc(saved.response)+'</p><p class="muted" style="white-space:pre-wrap">'+esc(saved.feedback)+'</p>'+(q.type==='roleplay'&&((q.followupIndex||0)<2)?'<button class="btn primary section" onclick="roleplayContinue()">💬 Người đối thoại hỏi tiếp</button>':'<details class="section"><summary>Xem câu trả lời tham khảo</summary><p class="ko">'+esc(q.sample||'')+'</p></details>')+'<div class="row section"><button class="btn" onclick="reviewFreeQuizWithGemini()">✨ Gemini góp ý</button><button class="btn primary" onclick="nextQuizQuestion()">'+(quiz.i===quiz.arr.length-1?'Xem báo cáo':'Câu tiếp theo →')+'</button></div><div id="quiz-ai-feedback" class="section"></div><p class="muted">Tự kiểm tra hiện đánh giá dấu hiệu hình thức. Gemini cần máy chủ Cloud Run để chấm sâu nội dung.</p></div>';
   }
  }
  return '<div class="card"><div class="num">THI THỬ · '+(quiz.i+1)+' / '+quiz.arr.length+' · '+esc(q.label)+'</div><div class="meter section"><span style="width:'+((quiz.i+(saved?1:0))/quiz.arr.length*100)+'%"></span></div><h2 class="section">'+esc(q.term)+'</h2><p class="ko" style="font-size:17px;line-height:1.8">'+esc(q.question)+'</p>'+body+'</div>';
@@ -421,6 +421,24 @@ function answerQuiz(index){
  quiz.answers[quiz.i]={question:q,selected,correct};
  if(q.type==='vocab'){state.vocabStatus=state.vocabStatus||{};if(correct){quiz.score++;state.known=state.known||{};state.known[q.term]=1;state.vocabStatus[q.term]='known';if(state.wrong)delete state.wrong[q.term];}else{state.wrong=state.wrong||{};state.wrong[q.term]=(state.wrong[q.term]||0)+1;state.vocabStatus[q.term]='learning';}}else if(correct){quiz.score++;}else{state.wrong=state.wrong||{};state.wrong[q.term]=(state.wrong[q.term]||0)+1;}
  save();render();
+}
+function roleplayContinue(){
+ if(!quiz)return;
+ const q=quiz.arr[quiz.i],a=quiz.answers[quiz.i];
+ if(!q||q.type!=='roleplay'||!a||!a.submitted)return;
+ q.turns=q.turns||[];
+ q.turns.push(a.response);
+ q.followupIndex=(q.followupIndex||0)+1;
+ const followups=[
+  '그렇게 생각하는 이유가 뭐예요? 조금 더 자세히 말해 주세요.',
+  '그럼 다른 방법도 있을까요? 앞으로 어떻게 하고 싶어요?'
+ ];
+ q.question=followups[q.followupIndex-1]||'마지막으로 더 하고 싶은 말이 있어요?';
+ q.focus='앞에서 한 대답과 연결해서 자연스럽게 이어서 말해 보세요.';
+ q.grammar='이유 표현 / -(으)면 좋겠어요';
+ delete quiz.answers[quiz.i];
+ quiz.draft='';
+ render();
 }
 function playQuizListening(){const q=quiz&&quiz.arr[quiz.i];if(q&&q.audioText)speak(q.audioText,0.88)}
 function toggleQuizTranscript(){if(!quiz)return;quiz.showTranscript=!quiz.showTranscript;render()}
