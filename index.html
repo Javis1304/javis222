@@ -534,7 +534,28 @@ wordLesson=function(w){const p=Number(w.page||0);return p<22?9:Math.max(10,Math.
 words=function(){return D.vocabulary.filter(w=>lesson==="all"||wordLesson(w)===Number(lesson))};
 setPage=function(k){if(quiz&&quiz.i<quiz.arr.length&&k!=="exam"){if(!confirm("Bạn đang làm bài thi. Rời trang sẽ kết thúc lượt thi hiện tại. Bạn có chắc muốn rời không?"))return;stopQuizTimer();quiz=null;}page=k;cardMode=false;render();window.scrollTo(0,0)};
 buildVocabularyQuestions=function(count=25){const scoped=words(),weak=scoped.filter(w=>vocabStatusOf(w)==="learning"||(state.wrong&&state.wrong[w.ko])),rest=shuffleQuiz(scoped.filter(w=>!weak.some(x=>x.ko===w.ko))),pool=shuffleQuiz([...weak,...rest]).slice(0,Math.min(count,scoped.length));return pool.map(w=>{const correct=langMean(w)||w.vi||w.en,distractors=shuffleQuiz(scoped.filter(x=>x.ko!==w.ko).map(langMean).filter(x=>x&&x!==correct)),options=shuffleQuiz([correct,...[...new Set(distractors)].slice(0,3)]);return {type:"vocab",label:"TỪ VỰNG",term:w.ko,question:"다음 단어의 뜻으로 알맞은 것은?",options,answer:correct,explanation:"“"+w.ko+"” có nghĩa là “"+(w.vi||w.en)+"” (English: "+w.en+")."};});};
-startQuiz=function(mode="full"){stopQuizTimer();const arr=mode==="vocab"?buildVocabularyQuestions(25):buildMockQuestions(),duration=mode==="vocab"?120:300;quiz={arr,i:0,score:0,selected:null,answers:[],mode,timeLeft:duration,endAt:Date.now()+duration*1000,recorded:false};render();quizTimer=setInterval(()=>{if(!quiz){stopQuizTimer();return}quiz.timeLeft=Math.max(0,Math.ceil((quiz.endAt-Date.now())/1000));const clock=document.getElementById("quizClock");if(clock)clock.textContent=String(Math.floor(quiz.timeLeft/60)).padStart(2,"0")+":"+String(quiz.timeLeft%60).padStart(2,"0");if(quiz.timeLeft<=0){for(let i=0;i<quiz.arr.length;i++)if(!quiz.answers[i])quiz.answers[i]={question:quiz.arr[i],selected:"Chưa trả lời",correct:false};quiz.i=quiz.arr.length;stopQuizTimer();render();}},250)};
+startQuiz=function(mode="full"){stopQuizTimer();const previousLesson=lesson;if(mode!=="vocab")lesson="all";const arr=mode==="vocab"?buildVocabularyQuestions(25):buildMockQuestions();lesson=previousLesson;const duration=mode==="vocab"?120:300;quiz={arr,i:0,score:0,selected:null,answers:[],mode,timeLeft:duration,endAt:Date.now()+duration*1000,recorded:false};render();quizTimer=setInterval(()=>{if(!quiz){stopQuizTimer();return}quiz.timeLeft=Math.max(0,Math.ceil((quiz.endAt-Date.now())/1000));const clock=document.getElementById("quizClock");if(clock)clock.textContent=String(Math.floor(quiz.timeLeft/60)).padStart(2,"0")+":"+String(quiz.timeLeft%60).padStart(2,"0");if(quiz.timeLeft<=0){for(let i=0;i<quiz.arr.length;i++)if(!quiz.answers[i])quiz.answers[i]={question:quiz.arr[i],selected:"Chưa trả lời",correct:false};quiz.i=quiz.arr.length;stopQuizTimer();render();}},250)};
+
+
+startVocabDeck=function(){
+ const a=words();if(!a.length)return;
+ state.vocabDecks=state.vocabDecks||{};const k=String(lesson);let d=state.vocabDecks[k];
+ const valid=d&&Array.isArray(d.order)&&d.order.length&&d.order.every(x=>a.some(w=>w.ko===x));
+ if(!valid||d.index>=d.order.length)d={order:[],index:0};
+ const completed=d.order.slice(0,d.index);
+ const remaining=a.filter(w=>!completed.includes(w.ko));
+ remaining.sort((x,y)=>{
+  const sx=vocabStatusOf(x),sy=vocabStatusOf(y);
+  const rank={learning:0,new:1,known:2};
+  return rank[sx]-rank[sy]||((state.wrong&&state.wrong[y.ko])||0)-((state.wrong&&state.wrong[x.ko])||0);
+ });
+ d.order=[...completed,...shuffleQuiz(remaining.filter(w=>vocabStatusOf(w)==="learning")).map(w=>w.ko),...shuffleQuiz(remaining.filter(w=>vocabStatusOf(w)==="new")).map(w=>w.ko),...shuffleQuiz(remaining.filter(w=>vocabStatusOf(w)==="known")).map(w=>w.ko)];
+ state.vocabDecks[k]=d;save();cardMode=true;showMeaning=false;render();
+};
+gramPage=function(){
+ const gs=D.grammar.filter(g=>lesson==="all"||String(g.lesson)===String(lesson));
+ return `<div class="row">${selLesson()}<span class="muted">${gs.length} / ${D.grammar.length}</span></div><div class="grid grammarGrid section">${gs.map(g=>{const key=String(g.lesson)+"-"+String(g.name),done=!!(state.gram&&state.gram[key]);return `<article class="card gram"><div class="num">LESSON ${g.lesson} · ${esc(g.name)}</div><h3>${esc(g.name)}</h3><p><b>${t('formula')}:</b> ${esc(g.formula)}</p><p><b>${t('meaning')}:</b> ${esc(g.meaning_vi)}</p><b>${t('examples')}</b>${(g.examples||[]).map(e=>`<div class="example"><strong>${esc(e.ko)} <button class="btn" onclick="speak('${esc(e.ko)}')">🔊</button></strong><span class="muted">${esc(e.vi)}</span></div>`).join("")}<button class="btn ${done?'primary':''}" onclick="state.gram=state.gram||{};state.gram['${key}']=1;save();render()">${done?'✓ '+t('known'):t('known')}</button></article>`}).join('')}</div>`;
+};
 
 /* Dynamic UI localization: translate all visible interface text while preserving Korean study examples. */
 const _renderBeforeLocale=render;
