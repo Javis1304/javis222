@@ -510,7 +510,7 @@ function examPage(){
 const _renderBeforeLocale=render;
 const _localeCache=(()=>{try{return JSON.parse(localStorage.getItem('k2b-locale-cache')||'{}')}catch(e){return {}}})();
 let _localeRun=0;
-function _hasHangul(s){return /[\\u1100-\\u11ff\\u3130-\\u318f\\uac00-\\ud7af]/.test(s)}
+function _hasHangul(s){return /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/.test(s)}
 function _isMeaningful(s){return /[A-Za-zÀ-ɏ]/.test(s)&&s.trim().length>1}
 const _koUi={
 'Chọn từ vựng theo từng bài':'단원별 어휘 선택','Mỗi bài có tiến độ riêng. Chọn bài để học, ôn và kiểm tra đúng phạm vi.':'각 단원별 학습 진도가 따로 저장됩니다. 학습할 단원을 선택하세요.',
@@ -554,7 +554,7 @@ async function _translateMixedText(text,target){
   if(target==='ko'&&_koUi[original])return _koUi[original];
   let working=original;
   if(target==='ko')for(const [vi,ko] of Object.entries(_koUi).sort((a,b)=>b[0].length-a[0].length))working=working.split(vi).join(ko);
-  const parts=working.split(/([\\u1100-\\u11ff\\u3130-\\u318f\\uac00-\\ud7af]+)/g),out=[];
+  const parts=working.split(/([\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]+)/g),out=[];
   for(const part of parts){if(!part||_hasHangul(part)||!_isMeaningful(part)){out.push(part);continue}out.push(await _translateText(part,target))}
   return out.join('');
 }
@@ -575,7 +575,7 @@ async function _localizeRenderedPage(){
     for(const a of ['placeholder','title','aria-label']){const v=el.getAttribute(a);if(v&&_isMeaningful(v)&&v.length<240)attrs.push([el,a,v])}
   });
   let ix=0;
-  async function worker(){while(ix<nodes.length){const [node,original]=nodes[ix++],val=original.trim(),translated=await _translateMixedText(val,lang);if(run!==_localeRun)return;if(node.isConnected){const left=original.match(/^\\s*/)[0],right=original.match(/\\s*$/)[0];node.nodeValue=left+translated+right}}}
+  async function worker(){while(ix<nodes.length){const [node,original]=nodes[ix++],val=original.trim(),translated=await _translateMixedText(val,lang);if(run!==_localeRun)return;if(node.isConnected){const left=original.match(/^\s*/)[0],right=original.match(/\s*$/)[0];node.nodeValue=left+translated+right}}}
   await Promise.all(Array.from({length:4},worker));if(run!==_localeRun)return;
   for(const [el,a,v] of attrs){const out=await _translateMixedText(v,lang);if(run!==_localeRun)return;if(el.isConnected)el.setAttribute(a,out)}
 }
