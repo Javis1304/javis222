@@ -513,15 +513,29 @@ let _localeRun=0;
 function _hasHangul(s){return /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/.test(s)}
 function _isMeaningful(s){return /[A-Za-zÀ-ɏ]/.test(s)&&s.trim().length>1}
 async function _translateText(text,target){
-  const key=target+'|'+text;
+  const key='v2|'+target+'|'+text;
   if(_localeCache[key])return _localeCache[key];
   try{
     const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+encodeURIComponent(target)+'&dt=t&q='+encodeURIComponent(text);
     const res=await fetch(url,{method:'GET'}); if(!res.ok)throw new Error('translation HTTP '+res.status);
     const data=await res.json(); const out=(data[0]||[]).map(x=>x&&x[0]||'').join('');
-    if(out){_localeCache[key]=out;try{localStorage.setItem('k2b-locale-cache',JSON.stringify(_localeCache))}catch(e){};return out}
+    if(out){
+      _localeCache[key]=out;
+      const keys=Object.keys(_localeCache);if(keys.length>1800)for(const k of keys.slice(0,keys.length-1500))delete _localeCache[k];
+      try{localStorage.setItem('k2b-locale-cache',JSON.stringify(_localeCache))}catch(e){}
+      return out;
+    }
   }catch(e){console.warn('UI translation unavailable',e)}
   return text;
+}
+async function _translateMixedText(text,target){
+  const parts=String(text).split(/([\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]+)/g);
+  const out=[];
+  for(const part of parts){
+    if(!part||_hasHangul(part)||!_isMeaningful(part)){out.push(part);continue}
+    out.push(await _translateText(part,target));
+  }
+  return out.join('');
 }
 async function _localizeRenderedPage(){
   const run=++_localeRun; if(lang==='vi')return;
@@ -529,21 +543,21 @@ async function _localizeRenderedPage(){
   const nodes=[]; const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   while(walker.nextNode()){
     const n=walker.currentNode, t=n.nodeValue.trim();
-    if(!t||(lang!=='ko'&&_hasHangul(t))||!_isMeaningful(t)||t.length>350)continue;
-    if(n.parentElement&&/^(SCRIPT|STYLE|CODE|PRE|TEXTAREA|SELECT|OPTION)$/i.test(n.parentElement.tagName))continue;
+    if(!t||!_isMeaningful(t)||t.length>350)continue;
+    if(n.parentElement&&/^(SCRIPT|STYLE|CODE|PRE|TEXTAREA|SELECT)$/i.test(n.parentElement.tagName))continue;
     nodes.push([n,n.nodeValue]);
   }
   const attrs=[];
   root.querySelectorAll('input[placeholder],textarea[placeholder], [title], [aria-label]').forEach(el=>{
     for(const a of ['placeholder','title','aria-label']){
-      const v=el.getAttribute(a); if(v&&(lang==='ko'||!_hasHangul(v))&&_isMeaningful(v)&&v.length<180)attrs.push([el,a,v]);
+      const v=el.getAttribute(a); if(v&&_isMeaningful(v)&&v.length<180)attrs.push([el,a,v]);
     }
   });
   let ix=0;
-  async function worker(){while(ix<nodes.length){const [node,original]=nodes[ix++];const val=original.trim();const translated=await _translateText(val,lang);if(run!==_localeRun)return;if(node.isConnected){const left=original.match(/^\s*/)[0],right=original.match(/\s*$/)[0];node.nodeValue=left+translated+right}}}
+  async function worker(){while(ix<nodes.length){const [node,original]=nodes[ix++];const val=original.trim();const translated=await _translateMixedText(val,lang);if(run!==_localeRun)return;if(node.isConnected){const left=original.match(/^\s*/)[0],right=original.match(/\s*$/)[0];node.nodeValue=left+translated+right}}}
   await Promise.all(Array.from({length:5},worker));
   if(run!==_localeRun)return;
-  for(const [el,a,v] of attrs){const out=await _translateText(v,lang);if(run!==_localeRun)return;if(el.isConnected)el.setAttribute(a,out)}
+  for(const [el,a,v] of attrs){const out=await _translateMixedText(v,lang);if(run!==_localeRun)return;if(el.isConnected)el.setAttribute(a,out)}
 }
 render=function(){_renderBeforeLocale();setTimeout(_localizeRenderedPage,30)};
 document.getElementById('language').value=lang;document.getElementById('language').onchange=e=>changeLang(e.target.value);render();
