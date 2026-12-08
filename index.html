@@ -353,6 +353,7 @@ function mixOpenQuestions(source,type,label){
  return mixShuffle(source).map(x=>({type,label,term:x.term,question:x.question,focus:x.focus,grammar:x.grammar,keywords:x.keywords,sample:x.sample}));
 }
 function startQuiz(vocabOnly=false){
+ stopQuizTimer();
  if(vocabOnly){
   quiz={arr:mixVocabQuestions(25),i:0,score:0,answers:[],mode:'vocab',draft:'',showTranscript:false};
  }else{
@@ -363,7 +364,19 @@ function startQuiz(vocabOnly=false){
    ...mixOpenQuestions(MIX_WRITING_PROMPTS,'writing','VIẾT'),
    ...mixOpenQuestions(MIX_ROLEPLAY_PROMPTS,'roleplay','ĐỐI ĐÁP')
   ];
-  quiz={arr:mixShuffle(items),i:0,score:0,answers:[],mode:'full',draft:'',showTranscript:false};
+  quiz={arr:mixShuffle(items),i:0,score:0,answers:[],mode:'full',draft:'',showTranscript:false,timeLeft:120};
+  quizTimer=setInterval(()=>{
+   if(!quiz||quiz.mode!=='full'){stopQuizTimer();return}
+   quiz.timeLeft=Math.max(0,quiz.timeLeft-1);
+   const clock=document.getElementById('quizClock');
+   if(clock)clock.textContent=String(Math.floor(quiz.timeLeft/60)).padStart(2,'0')+':'+String(quiz.timeLeft%60).padStart(2,'0');
+   if(quiz.timeLeft<=0){
+    quiz.arr.forEach((q,i)=>{if(!quiz.answers[i])quiz.answers[i]={question:q,selected:null,correct:false,submitted:false,response:'',feedback:'Hết giờ, câu này chưa được trả lời.'}});
+    quiz.i=quiz.arr.length;
+    stopQuizTimer();
+    render();
+   }
+  },1000);
  }
  render();
 }
@@ -391,6 +404,7 @@ function mixQuizReviewCard(a,i){
 }
 function quizView(){
  if(quiz.i>=quiz.arr.length){
+  stopQuizTimer();
   const objective=quiz.answers.filter(a=>['vocab','grammar','listening'].includes(a.question.type));
   const correct=objective.filter(a=>a.correct).length;
   const group=(type)=>objective.filter(a=>a.question.type===type);
@@ -422,7 +436,7 @@ function quizView(){
    body='<div class="notice section"><b>📝 Đã nhận câu trả lời!</b><p class="ko" style="white-space:pre-wrap">'+esc(saved.response)+'</p><p class="muted" style="white-space:pre-wrap">'+esc(saved.feedback)+'</p>'+(q.type==='roleplay'&&((q.followupIndex||0)<2)?'<button class="btn primary section" onclick="roleplayContinue()">💬 Người đối thoại hỏi tiếp</button>':'<details class="section"><summary>Xem câu trả lời tham khảo</summary><p class="ko">'+esc(q.sample||'')+'</p></details>')+'<div class="row section"><button class="btn" onclick="reviewFreeQuizWithGemini()">✨ Gemini góp ý</button><button class="btn primary" onclick="nextQuizQuestion()">'+(quiz.i===quiz.arr.length-1?'Xem báo cáo':'Câu tiếp theo →')+'</button></div><div id="quiz-ai-feedback" class="section"></div><p class="muted">Tự kiểm tra hiện đánh giá dấu hiệu hình thức. Gemini cần máy chủ Cloud Run để chấm sâu nội dung.</p></div>';
   }
  }
- return '<div class="card"><div class="num">THI THỬ · '+(quiz.i+1)+' / '+quiz.arr.length+' · '+esc(q.label)+'</div><div class="meter section"><span style="width:'+((quiz.i+(saved?1:0))/quiz.arr.length*100)+'%"></span></div><h2 class="section">'+esc(q.term)+'</h2><p class="ko" style="font-size:17px;line-height:1.8">'+esc(q.question)+'</p>'+body+'</div>';
+ return '<div class="card"><div class="num">THI THỬ · '+(quiz.i+1)+' / '+quiz.arr.length+' · '+esc(q.label)+'</div>'+(quiz.mode==='full'?'<div class="notice section" style="display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700"><span>⏱ THỜI GIAN CÒN LẠI</span><b id="quizClock" style="font-size:24px;letter-spacing:.08em;color:'+(quiz.timeLeft<=20?'var(--red)':'var(--cyan)')+'">'+String(Math.floor(quiz.timeLeft/60)).padStart(2,'0')+':'+String(quiz.timeLeft%60).padStart(2,'0')+'</b></div>':'')+'<div class="meter section"><span style="width:'+((quiz.i+(saved?1:0))/quiz.arr.length*100)+'%"></span></div><h2 class="section">'+esc(q.term)+'</h2><p class="ko" style="font-size:17px;line-height:1.8">'+esc(q.question)+'</p>'+body+'</div>';
 }
 function answerQuiz(index){
  if(!quiz||quiz.answers[quiz.i])return;
