@@ -544,13 +544,12 @@ async function _translateText(text,target){
 }
 async function _translateMixedText(text,target){
   const original=String(text);
+  if(target==='ko'&&_koUi[original])return _koUi[original];
+  let working=original;
   if(target==='ko'){
-    if(_koUi[original])return _koUi[original];
-    let local=original;
-    for(const [vi,ko] of Object.entries(_koUi).sort((a,b)=>b[0].length-a[0].length))local=local.split(vi).join(ko);
-    if(local!==original)return local;
+    for(const [vi,ko] of Object.entries(_koUi).sort((a,b)=>b[0].length-a[0].length))working=working.split(vi).join(ko);
   }
-  const parts=original.split(/([\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]+)/g);
+  const parts=working.split(/([\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]+)/g);
   const out=[];
   for(const part of parts){
     if(!part||_hasHangul(part)||!_isMeaningful(part)){out.push(part);continue}
