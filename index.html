@@ -512,11 +512,25 @@ const _localeCache=(()=>{try{return JSON.parse(localStorage.getItem('k2b-locale-
 let _localeRun=0;
 function _hasHangul(s){return /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/.test(s)}
 function _isMeaningful(s){return /[A-Za-zÀ-ɏ]/.test(s)&&s.trim().length>1}
+const _koUi={
+'Chọn từ vựng theo từng bài':'단원별 어휘 선택','Mỗi bài có tiến độ riêng. Chọn bài để học, ôn và kiểm tra đúng phạm vi.':'각 단원별 학습 진도가 따로 저장됩니다. 학습할 단원을 선택하세요.',
+'Đã nhớ':'외웠어요','Chưa học':'아직 학습하지 않음','Đang ôn':'복습 중','Cần ôn':'복습 필요','Tất cả':'전체','Tất cả bài':'전체 단원','Bài':'단원','BÀI':'단원','TỪ':'단어',
+'Học tiếp':'이어서 학습','Thi 25 câu':'25문제 시험','Thi thử đủ 5 kỹ năng':'5개 영역 모의시험','Từ vựng':'어휘','Ngữ pháp':'문법','Nghe hiểu':'듣기','Viết':'쓰기','Đối đáp tình huống':'상황별 대화','Bắt đầu đề 25 câu':'25문제 시험 시작','Luyện riêng 25 từ vựng':'어휘 25문제 연습',
+'Tiến độ bài này':'이 단원 학습 진도','từ đã nhớ':'개 단어 암기 완료','từ cần ôn':'개 단어 복습 필요','từ chưa học':'개 단어 미학습','Vuốt trái':'왼쪽으로 밀기','Vuốt phải':'오른쪽으로 밀기',
+'Xem đáp án nhé':'정답을 확인하세요','Chọn đáp án để xem đúng/sai và lời giải ngay.':'답을 선택하면 정오 여부와 해설을 바로 확인할 수 있습니다.',
+'Chính xác':'정답입니다','Chưa đúng':'오답입니다','Câu tiếp theo':'다음 문제','Xem báo cáo':'결과 보기','THI THỬ':'모의시험','THỜI GIAN THI THỬ':'모의시험 남은 시간','THỜI GIAN LUYỆN TỪ VỰNG':'어휘 연습 남은 시간',
+'Gửi câu trả lời':'답변 제출','Trả lời bằng giọng nói':'음성으로 답하기','Xem lời thoại':'대화문 보기','Ẩn lời thoại':'대화문 숨기기','Nghe hội thoại':'대화 듣기','Kết quả':'결과','Lưu bài viết':'글 저장','Kiểm tra bài':'글 확인','AI sửa bài':'AI 첨삭',
+'Bài luyện của bạn':'내 연습 답안','Mở / đóng bài mẫu':'모범 답안 열기 / 닫기','Bài mẫu':'모범 답안','Tiến độ tự lưu':'학습 진도 자동 저장','Lỗi kết nối':'연결 오류','Không tìm thấy':'찾을 수 없습니다',
+'Phạm vi ôn tập':'시험 범위','Mỗi đề xáo trộn':'매 시험마다 문제가 무작위로 섞입니다','Phần nghe':'듣기 영역','Phần viết':'쓰기 영역','phần đối đáp':'대화 영역',
+'Xóa tiến độ':'학습 기록 초기화','Đã hoàn thành lượt học! Tiến độ đã lưu. Lần tiếp theo hệ thống sẽ đảo thứ tự và ưu tiên từ chưa nhớ.':'학습을 완료했습니다! 진도가 저장되었습니다. 다음 학습에서는 순서가 바뀌고 아직 외우지 못한 단어가 우선 표시됩니다.',
+'Không có kết quả':'검색 결과가 없습니다.','Tìm kiếm':'검색','Từ đang hiển thị':'표시 중인 단어','từ trong phạm vi này':'개 단어'
+};
 async function _translateText(text,target){
-  const key='v2|'+target+'|'+text;
+  const key='v3|'+target+'|'+text;
   if(_localeCache[key])return _localeCache[key];
   try{
-    const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+encodeURIComponent(target)+'&dt=t&q='+encodeURIComponent(text);
+    const source=target==='ko'?'vi':'auto';
+    const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl='+source+'&tl='+encodeURIComponent(target)+'&dt=t&q='+encodeURIComponent(text);
     const res=await fetch(url,{method:'GET'}); if(!res.ok)throw new Error('translation HTTP '+res.status);
     const data=await res.json(); const out=(data[0]||[]).map(x=>x&&x[0]||'').join('');
     if(out){
@@ -529,7 +543,14 @@ async function _translateText(text,target){
   return text;
 }
 async function _translateMixedText(text,target){
-  const parts=String(text).split(/([\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]+)/g);
+  const original=String(text);
+  if(target==='ko'){
+    if(_koUi[original])return _koUi[original];
+    let local=original;
+    for(const [vi,ko] of Object.entries(_koUi).sort((a,b)=>b[0].length-a[0].length))local=local.split(vi).join(ko);
+    if(local!==original)return local;
+  }
+  const parts=original.split(/([\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]+)/g);
   const out=[];
   for(const part of parts){
     if(!part||_hasHangul(part)||!_isMeaningful(part)){out.push(part);continue}
