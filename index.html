@@ -21,7 +21,7 @@ let lang=localStorage.getItem('k2b-lang')||'vi', page='dash', lesson='all', quer
 let state={};try{state=JSON.parse(localStorage.getItem('k2b-study')||'{}')}catch(e){state={}};
 const t=k=>U[lang][k]||U.vi[k]||k;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function wordLesson(w){let p=Number(w.page||22);return p<22?10:Math.max(10,Math.min(18,10+Math.floor((p-22)/16)))}const words=()=>D.vocabulary.filter(w=>lesson==='all'||wordLesson(w)===Number(lesson));
+function wordLesson(w){let p=Number(w.page||22);return p<22?10:Math.max(10,Math.min(18,10+Math.floor((p-22)/16)))}let words=()=>D.vocabulary.filter(w=>lesson==='all'||wordLesson(w)===Number(lesson));
 function save(){localStorage.setItem('k2b-study',JSON.stringify(state))}
 function title(k){let fixed={dash:t('dash'),lessons:t('lessons'),vocab:t('vocab'),grammar:t('grammar'),listen:t('listen'),reading:t('reading'),write:t('write'),study:t('study'),exam:t('exam'),settings:t('settings')};return fixed[k]||t('dash')}
 function setPage(k){page=k;quiz=null;cardMode=false;render();window.scrollTo(0,0)}
